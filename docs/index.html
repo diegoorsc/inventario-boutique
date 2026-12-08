@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario boutique (link)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121014);--ink:light-dark(#18151a,#efeaf0);--mute:light-dark(#6d6670,#a59ca8);--line:light-dark(#e6e1e8,#2c2730);--card:light-dark(#faf8fb,#1b181e);--acc:light-dark(#6b1f52,#e08ac4);--accInk:light-dark(#fff,#1a0b14);--ok:light-dark(#1d6b3a,#6fd39a);--warn:light-dark(#9a5a00,#f2b45c);--bad:light-dark(#a3261f,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.hide{display:none!important}
+header{padding:20px max(4vw,16px) 12px;display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+header h1{font-size:clamp(24px,5vw,34px);font-weight:800}
+header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.stats{display:flex;gap:16px;font-size:14px;color:var(--mute)}
+.stats b{display:block;font-size:22px;color:var(--ink)}
+#status{margin:12px max(4vw,16px) 0;padding:10px 14px;border-radius:10px;background:var(--card);font-size:14px}
+#status:empty{display:none}
+.modebar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px max(4vw,16px) 0;max-width:1100px;margin:0 auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-width:130px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+main{display:grid;gap:24px;padding:16px max(4vw,16px) 48px;max-width:1100px;margin:0 auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}#cap{position:sticky;top:12px}}
+.panel{border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card)}
+.panel h2{font-size:20px;font-weight:800;margin-bottom:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.full{grid-column:1/-1}
+.note{font-size:13px;margin-top:4px;color:var(--mute)}.note.w{color:var(--warn)}.note.b{color:var(--bad)}
+.price input{font-size:22px;font-weight:800}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.actions button{flex:1 1 140px}
+.dup{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;padding:12px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--acc) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+.dup h3{margin:0;font-size:16px;line-height:1.25}.dup .big{font-size:26px;font-weight:800;line-height:1.1}
+.dup .act{display:flex;gap:8px;flex-wrap:wrap}.dup .act button{flex:1 1 110px}
+.stk{display:flex;gap:6px}.stk button{flex:none;width:44px;padding:0;font-size:20px}.stk input{text-align:center;font-weight:800}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink);margin:0}.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.scanbox input{font-size:24px;font-weight:800;letter-spacing:.06em;min-height:60px;border:2px solid var(--acc)}
+.cart{display:grid;gap:8px;margin:12px 0}
+.ci{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ci b{display:block;line-height:1.25}.ci small{color:var(--mute)}
+.ci .q{display:flex;align-items:center;gap:4px}.ci .q button{width:40px;min-height:40px;padding:0;font-size:18px}.ci .q span{min-width:24px;text-align:center;font-weight:800}
+.ci .st{font-weight:800;white-space:nowrap;text-align:right;min-width:84px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;padding:14px 4px;border-top:2px solid var(--ink);margin-top:4px}
+.tot span{font-size:18px;font-weight:700}.tot b{font-size:clamp(28px,6vw,40px);font-weight:800;line-height:1}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pay button{min-height:60px;font-size:18px}
+.cash{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end}.cash .big{font-size:22px;font-weight:800}
+.hits{display:grid;gap:6px;margin-top:6px}.hits button{text-align:left;justify-content:space-between;display:flex;gap:8px;font-weight:600}
+.sales{margin-top:18px}.sales h3{font-size:16px;margin:0 0 6px}
+.srow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.srow button{min-height:36px;font-size:13px;padding:0 10px}
+.sum{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.sum b{color:var(--ink);font-size:17px;display:block}
+#ticket{display:none}
+@media print{
+  @page{size:58mm 297mm;margin:0}
+  body *{visibility:hidden!important}
+  #ticket,#ticket *{visibility:visible!important}
+  #ticket{display:block!important;position:absolute;left:0;top:0;width:48mm;margin:0 5mm;color:#000;background:#fff}
+}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.tools input{flex:1 1 200px}.tools select{flex:0 1 170px}
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.item h3{font-size:15px;margin:0;line-height:1.25}
+.item .meta{font-size:13px;color:var(--mute)}
+.item .pr{font-weight:800;white-space:nowrap;text-align:right}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-top:4px;border:1px solid currentColor}
+.chip.pendiente{color:var(--warn)}.chip.subido{color:var(--ok)}.chip.error{color:var(--bad)}
+.item .btns{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.item .btns button{min-height:38px;font-size:13px;padding:0 10px}
+.empty{padding:32px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <div><h1>Inventario boutique</h1><p>Versión de link: funciona sin abrir Claude. Nelly Boutique, Illapel.</p></div>
+  <div class="stats"><div><b id="nTot">0</b>productos</div><div><b id="nUni">0</b>unidades</div></div>
+</header>
+<div class="modebar">
+  <div class="seg" role="group" aria-label="Modo de uso"><button type="button" id="mCap" aria-pressed="false">Agregar</button><button type="button" id="mVen" aria-pressed="false">Vender</button></div>
+  <label style="flex:1 1 220px;margin:0"><span style="display:none">Tu nombre</span><input id="quienSoy" placeholder="Tu nombre (para saber quién cargó cada producto)"></label>
+</div>
+<div id="status" role="status"></div>
+
+<main>
+<section id="cap" class="panel" aria-labelledby="capT">
+  <h2 id="capT">Nuevo producto / sumar stock</h2>
+  <label for="scanIn">Código de barras (lector USB o escríbelo)</label>
+  <div class="scanbox"><input id="scanIn" autocomplete="off" inputmode="numeric" placeholder="Escanea o escribe el código…"></div>
+  <p class="note">Si ya está guardado te muestra el stock para sumar o restar. Si es nuevo, llena los datos abajo.</p>
+  <div id="dup" class="dup hide" role="status"></div>
+  <form id="frm" autocomplete="off">
+    <div class="row">
+      <div class="full"><label for="codigo">Código de barras</label><input id="codigo" inputmode="numeric"></div>
+      <div class="full"><label for="nombre">Nombre</label><input id="nombre" maxlength="80" placeholder="Ej: Cartera Ziol negra"></div>
+      <div><label for="marca">Marca</label><input id="marca"></div>
+      <div><label for="categoria">Categoría</label><input id="categoria" list="cats"></div>
+      <div><label for="color">Color</label><input id="color"></div>
+      <div><label for="talla">Talla</label><input id="talla"></div>
+      <div><label for="material">Material</label><input id="material"></div>
+      <div><label for="sku">SKU / modelo</label><input id="sku"></div>
+      <div class="price"><label for="precio">Precio venta (CLP)</label><input id="precio" inputmode="numeric" placeholder="$0"></div>
+      <div><label for="stock">Stock (unidades)</label><div class="stk"><button type="button" id="sMinus">−</button><input id="stock" type="number" inputmode="numeric" min="0" value="1"><button type="button" id="sPlus">+</button></div></div>
+      <label class="chk" for="esSet"><input type="checkbox" id="esSet"> Es set / kit de regalo</label>
+      <label class="chk" for="esSpray"><input type="checkbox" id="esSpray"> Es spray corporal</label>
+      <div class="full note" id="prNote"></div>
+      <div class="full"><label for="descripcion">Descripción</label><textarea id="descripcion" rows="2"></textarea></div>
+    </div>
+    <datalist id="cats"><option>Poleras</option><option>Camisas</option><option>Pantalones</option><option>Jeans</option><option>Polerones</option><option>Chaquetas</option><option>Vestidos</option><option>Calzado</option><option>Carteras</option><option>Accesorios</option><option>Perfumes</option></datalist>
+    <div class="actions"><button type="button" id="bClr">Limpiar</button><button class="pri" type="submit" id="bSave">Guardar producto</button></div>
+  </form>
+</section>
+
+<section id="venta" class="panel hide" aria-labelledby="venT">
+  <h2 id="venT">Venta</h2>
+  <label for="vScan">Escanea los productos</label>
+  <div class="scanbox"><input id="vScan" autocomplete="off" inputmode="numeric" placeholder="Pasa el lector por cada producto…"></div>
+  <input id="vFind" type="search" placeholder="…o busca por nombre" aria-label="Buscar producto por nombre" style="margin-top:8px">
+  <div class="hits" id="vHits"></div>
+  <div class="cart" id="cart"></div>
+  <div class="tot"><span>Total</span><b id="vTot">$0</b></div>
+  <div class="pay"><button type="button" class="pri" id="pTar">Pagó con tarjeta</button><button type="button" class="pri" id="pEfe">Pagó en efectivo</button></div>
+  <div class="cash hide" id="cashBox"><div><label for="vRec">Recibido en efectivo</label><input id="vRec" inputmode="numeric" placeholder="$0"></div><div><label>Vuelto</label><div class="big" id="vVue">$0</div></div>
+    <button type="button" class="pri" id="pEfeOk" style="grid-column:1/-1">Confirmar venta en efectivo</button></div>
+  <div class="actions"><button type="button" id="vClear">Vaciar venta</button></div>
+  <p class="note">Al confirmar se abre el diálogo de impresión: elige la impresora térmica (papel 58mm).</p>
+  <div class="sales"><h3>Ventas de hoy</h3><div class="sum" id="sSum"></div><div id="sList"></div></div>
+</section>
+<div id="ticket" aria-hidden="true"></div>
+
+<section class="panel" aria-labelledby="lisT" style="grid-column:1/-1">
+  <h2 id="lisT">Productos guardados</h2>
+  <div class="tools"><input id="q" type="search" placeholder="Buscar nombre, marca o código" aria-label="Buscar"><select id="fEst" aria-label="Filtrar por estado"><option value="">Todos</option><option value="pendiente">Por subir</option><option value="subido">En TUU</option><option value="error">Con error</option></select></div>
+  <div class="list" id="list"><div class="empty">Conectando…</div></div>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const F=['codigo','nombre','marca','categoria','color','talla','material','sku','precio','descripcion','stock'];
+const stk=d=>{const n=Number(d&&d.stock);return Number.isFinite(n)&&n>=0?Math.floor(n):1};
+const normCode=c=>String(c||'').replace(/\D/g,'').replace(/^0+/,'');
+const findByCode=(c,skip)=>{const n=normCode(c);return n?st.items.find(i=>normCode(i.data.codigo)===n&&i.id!==skip):null};
+const st={cart:[],sales:[],db:null,uid:null,items:[],editId:null,editRow:null,mode:'cap'};
+const say=(t,k)=>{const s=$('status');s.textContent=t||'';s.style.color=k==='b'?'var(--bad)':k==='w'?'var(--warn)':''};
+const clp=n=>n==null||n===''||isNaN(n)?'—':'$'+Number(n).toLocaleString('es-CL');
+const toInt=v=>{const d=String(v??'').replace(/[^\d]/g,'');return d?parseInt(d,10):null};
+
+const isVS=m=>/victoria\W*s?\W*secret/i.test(m);
+const SET_RE=/\b(set|kit|estuche|coffret|gift\s*box|caja\s+de\s+regalo)\b/i;
+const SPRAY_RE=/body\s*(spray|mist)|desodorante|\bdeo\b|perfume en spray|spray corporal/i, EDP_RE=/eau de|\bed[pt]\b|extrait/i;
+const has=(m,w)=>new RegExp('\\b'+w+'\\b','i').test(m);
+const PRICE_RULES=[
+  {nombre:"set Victoria's Secret",test:(m,o)=>isVS(m)&&o.set,precio:42990},
+  {nombre:"Victoria's Secret",test:(m,o)=>isVS(m),precio:21990},
+  {nombre:'Lattafa en spray',test:(m,o)=>has(m,'lattafa')&&o.spray,precio:10000},
+  {nombre:'Armaf en spray',test:(m,o)=>has(m,'armaf')&&o.spray,precio:13000},
+  {nombre:'Risala en spray',test:(m,o)=>has(m,'risala')&&o.spray,precio:12000}];
+const fixedPrice=(m,set,spray)=>PRICE_RULES.find(r=>r.test(String(m||''),{set:!!set,spray:!!spray}))||null;
+const isSprayName=n=>SPRAY_RE.test(n)&&!EDP_RE.test(n);
+function applyRule(){const r=fixedPrice($('marca').value,$('esSet').checked,$('esSpray').checked),pn=$('prNote'),p=$('precio');
+  if(r){p.value=clp(r.precio);p.readOnly=true;pn.textContent='Precio fijo para '+r.nombre+'.';pn.className='note';}
+  else if(p.readOnly){p.readOnly=false;p.value='';pn.textContent='';markNeeds()}}
+$('marca').addEventListener('input',applyRule);$('esSet').addEventListener('change',applyRule);$('esSpray').addEventListener('change',applyRule);
+$('nombre').addEventListener('input',()=>{const n=$('nombre').value;let c=false;if(SET_RE.test(n)&&!$('esSet').checked){$('esSet').checked=true;c=true}if(isSprayName(n)&&!$('esSpray').checked){$('esSpray').checked=true;c=true}if(c)applyRule()});
+
+function quienSoy(){return ($('quienSoy').value||'').trim()||null}
+try{$('quienSoy').value=localStorage.getItem('inv-nombre')||''}catch(e){}
+$('quienSoy').addEventListener('change',()=>{try{localStorage.setItem('inv-nombre',$('quienSoy').value.trim())}catch(e){}});
+
+function setMode(m){st.mode=m;for(const [id,v] of [['mCap','cap'],['mVen','venta']])$(id).setAttribute('aria-pressed',m===v);
+  $('cap').classList.toggle('hide',m!=='cap');$('venta').classList.toggle('hide',m!=='venta');
+  try{localStorage.setItem('inv-mode',m)}catch(e){}
+  if(m==='venta'){renderCart();$('vScan').focus()}else $('scanIn').focus()}
+$('mCap').onclick=()=>setMode('cap');$('mVen').onclick=()=>setMode('venta');
+
+function processScan(raw){const code=String(raw||'').trim().replace(/\s+/g,'');if(code.length<4)return;
+  if(st.mode==='venta'){addToCart(code);return}
+  const d=findByCode(code);
+  if(d){showDup(d);say('Ya está guardado: toca +1 para sumar al stock.')}
+  else{if(st.editId)clearForm();hideDup();$('codigo').value=code;say('Código nuevo: llena los datos y guarda.')}
+  $('scanIn').value=''}
+$('scanIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();processScan($('scanIn').value)}});
+$('codigo').addEventListener('input',()=>checkDup());
+let kb='',kt=0;
+document.addEventListener('keydown',e=>{const tg=e.target;if(tg&&tg.closest&&tg.closest('input,textarea,select'))return;
+  const now=performance.now();if(now-kt>80)kb='';kt=now;
+  if(e.key==='Enter'){if(kb.length>=4){e.preventDefault();processScan(kb)}kb='';return}
+  if(e.key.length===1&&/[0-9A-Za-z\-]/.test(e.key))kb+=e.key});
+
+function checkDup(){const d=findByCode($('codigo').value,st.editId);if(d){showDup(d)}else hideDup()}
+function hideDup(){$('dup').classList.add('hide');$('dup').replaceChildren();st.dupId=null}
+function showDup(i){st.dupId=i.id;const d=i.data,box=$('dup');box.replaceChildren();
+  const t=document.createElement('div');t.className='note';t.textContent='Ya está guardado';
+  const h=document.createElement('h3');h.textContent=d.nombre||'Sin nombre';const b=document.createElement('div');b.className='big';b.textContent='Stock: '+stk(d);
+  const act=document.createElement('div');act.className='act';
+  const mk=(txt,fn,pri)=>{const x=document.createElement('button');x.type='button';x.textContent=txt;if(pri)x.className='pri';x.onclick=fn;act.append(x);return x};
+  mk('+1 unidad',()=>addStock(i.id,1),true);mk('−1',()=>addStock(i.id,-1));mk('Editar ficha',()=>{const it=st.items.find(x=>x.id===i.id);if(it)edit(it)});
+  box.append(t,h,b,act);box.classList.remove('hide')}
+async function addStock(id,n){const it=st.items.find(x=>x.id===id);if(!it||!st.db)return;const nv=Math.max(0,stk(it.data)+n);
+  const row={...it.data,stock:nv,actualizado:new Date().toISOString()};if(row.estado==='subido')row.stockPendiente=true;
+  try{await st.db.collection('productos').doc(id).set(row);say((it.data.nombre||'Producto')+': ahora hay '+nv+(nv===1?' unidad.':' unidades.'))}catch(e){say('No se pudo cambiar el stock.','b')}}
+
+function markNeeds(){for(const k of ['codigo','nombre','precio'])$(k).classList.toggle('need',!$(k).value.trim())}
+$('precio').addEventListener('blur',()=>{const n=toInt($('precio').value);$('precio').value=n?clp(n):''});
+$('sPlus').onclick=()=>{$('stock').value=Math.max(0,(parseInt($('stock').value,10)||0)+1)};
+$('sMinus').onclick=()=>{$('stock').value=Math.max(0,(parseInt($('stock').value,10)||0)-1)};
+
+function clearForm(){$('frm').reset();st.editId=null;st.editRow=null;$('stock').value=1;hideDup();$('scanIn').focus();$('prNote').textContent='';$('capT').textContent='Nuevo producto / sumar stock';$('bSave').textContent='Guardar producto';$('precio').readOnly=false}
+$('bClr').onclick=()=>{clearForm();say('')};
+
+$('frm').onsubmit=async e=>{
+  e.preventDefault();if(!st.db){say('Conectando con la base de datos, espera un segundo e intenta de nuevo.','b');return}
+  const v={};for(const k of F)v[k]=$(k).value.trim();v.precio=toInt(v.precio);
+  v.esSet=$('esSet').checked;v.esSpray=$('esSpray').checked;const rule=fixedPrice(v.marca,v.esSet,v.esSpray);if(rule)v.precio=rule.precio;
+  v.stock=Math.max(0,parseInt(v.stock,10)||0);
+  const dup=findByCode(v.codigo,st.editId);
+  if(dup){if(st.editId){say('Otro producto ya tiene ese código de barras.','b');return}
+    await addStock(dup.id,v.stock||1);clearForm();return}
+  if(!v.codigo||!v.nombre||!v.precio){say('Faltan código de barras, nombre o precio.','w');return}
+  const b=$('bSave');b.disabled=true;b.textContent='Guardando…';
+  try{
+    const prev=st.editRow||{};const now=new Date().toISOString();
+    const row={...prev,...v,estado:prev.estado||'pendiente',actualizado:now,creado:prev.creado||now};
+    const quien=quienSoy();if(quien&&!row.cargadoPor)row.cargadoPor=quien;
+    if(row.estado==='subido'&&stk(prev)!==v.stock)row.stockPendiente=true;
+    if(st.editId)await st.db.collection('productos').doc(st.editId).set(row);
+    else await st.db.collection('productos').add(row);
+    say('Guardado: '+v.nombre);clearForm();
+  }catch(err){say('No se pudo guardar: '+(err.message||err),'b')}
+  finally{b.disabled=false;b.textContent=st.editId?'Guardar cambios':'Guardar producto'}
+};
+
+function edit(i){clearForm();st.editId=i.id;st.editRow={...i.data};for(const k of F)$(k).value=k==='precio'?clp(i.data.precio):k==='stock'?stk(i.data):(i.data[k]??'');if(i.data.precio==null)$('precio').value='';
+  $('esSet').checked=!!i.data.esSet||SET_RE.test(i.data.nombre||'');$('esSpray').checked=!!i.data.esSpray||isSprayName(i.data.nombre||'');applyRule();$('capT').textContent='Editando producto';$('bSave').textContent='Guardar cambios';setMode('cap');$('cap').scrollIntoView({behavior:'smooth'})}
+async function setEstado(i,es){try{const row={...i.data,estado:es,actualizado:new Date().toISOString()};if(es!=='error')delete row.errorMsg;await st.db.collection('productos').doc(i.id).set(row)}catch(e){say('No se pudo cambiar el estado.','b')}}
+function askDel(i,btn){if(btn.dataset.sure){st.db.collection('productos').doc(i.id).delete().then(()=>say('Borrado.')).catch(()=>say('No se pudo borrar.','b'));return}btn.dataset.sure='1';btn.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete btn.dataset.sure;btn.textContent='Borrar'},4000)}
+
+function render(){
+  const q=$('q').value.trim().toLowerCase(),fe=$('fEst').value;
+  const rows=st.items.filter(i=>{const d=i.data;if(fe&&d.estado!==fe)return false;if(!q)return true;return [d.nombre,d.marca,d.codigo,d.sku].some(x=>String(x||'').toLowerCase().includes(q))});
+  $('nTot').textContent=st.items.length;$('nUni').textContent=st.items.reduce((a,i)=>a+stk(i.data),0);
+  if(st.dupId){const it=st.items.find(x=>x.id===st.dupId);if(it)showDup(it);else hideDup()}
+  const L=$('list');L.replaceChildren();
+  if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent=st.items.length?'Nada coincide con la búsqueda.':'Aún no hay productos.';L.append(e);return}
+  for(const i of rows){const d=i.data;const el=document.createElement('article');el.className='item';
+    const mid=document.createElement('div');const h=document.createElement('h3');h.textContent=d.nombre||'Sin nombre';
+    const m=document.createElement('div');m.className='meta';m.textContent=[d.marca,d.color,d.talla,d.codigo].filter(Boolean).join(' · ');
+    const ch=document.createElement('span');const es=['pendiente','subido','error'].includes(d.estado)?d.estado:'pendiente';ch.className='chip '+es;ch.textContent=es==='pendiente'?'Por subir':es==='subido'?'En TUU':'Error';
+    mid.append(h,m,ch);if(d.cargadoPor){const w=document.createElement('div');w.className='note';w.textContent='Cargado por '+d.cargadoPor;mid.append(w)}
+    const pr=document.createElement('div');pr.className='pr';pr.textContent=clp(d.precio);const sk=document.createElement('div');sk.className='meta';sk.textContent='Stock '+stk(d);pr.append(sk);
+    const bt=document.createElement('div');bt.className='btns';
+    const bE=document.createElement('button');bE.type='button';bE.textContent='Editar';bE.onclick=()=>edit(i);
+    const bS=document.createElement('button');bS.type='button';bS.textContent=es==='subido'?'Marcar por subir':'Marcar en TUU';bS.onclick=()=>setEstado(i,es==='subido'?'pendiente':'subido');
+    const bD=document.createElement('button');bD.type='button';bD.textContent='Borrar';bD.onclick=()=>askDel(i,bD);
+    bt.append(bE,bS,bD);el.append(mid,pr,bt);L.append(el)}
+}
+$('q').oninput=render;$('fEst').onchange=render;
+
+const TIENDA={nombre:'NELLY BOUTIQUE',dir:'Constitución 538'};
+function addToCart(code){const it=findByCode(code);
+  if(!it){say('El código '+code+' no está en el inventario. Cárgalo primero.','b');return}addItem(it)}
+function addItem(it){const d=it.data;if(!d.precio){say((d.nombre||'Producto')+' no tiene precio. Corrígelo antes de vender.','b');return}
+  const c=st.cart.find(x=>x.id===it.id);const enCarro=c?c.cant:0;
+  if(c)c.cant++;else st.cart.push({id:it.id,codigo:d.codigo||'',nombre:d.nombre||'Producto',precio:d.precio,cant:1});
+  say(stk(d)<=enCarro?'Ojo: según el inventario no quedan más unidades de '+(d.nombre||'este producto')+'.':'',stk(d)<=enCarro?'w':'');
+  renderCart();$('vScan').value='';$('vFind').value='';$('vHits').replaceChildren()}
+const cartTotal=()=>st.cart.reduce((a,c)=>a+c.precio*c.cant,0);
+function renderCart(){const L=$('cart');L.replaceChildren();
+  if(!st.cart.length){const e=document.createElement('div');e.className='empty';e.textContent='Escanea el primer producto de la venta.';L.append(e)}
+  for(const c of st.cart){const r=document.createElement('div');r.className='ci';
+    const a=document.createElement('div');const b=document.createElement('b');b.textContent=c.nombre;const sm=document.createElement('small');sm.textContent=clp(c.precio)+' c/u';a.append(b,sm);
+    const q=document.createElement('div');q.className='q';const mi=document.createElement('button');mi.type='button';mi.textContent='−';
+    const n=document.createElement('span');n.textContent=c.cant;const pl=document.createElement('button');pl.type='button';pl.textContent='+';
+    mi.onclick=()=>{c.cant--;if(c.cant<=0)st.cart=st.cart.filter(x=>x!==c);renderCart()};pl.onclick=()=>{c.cant++;renderCart()};q.append(mi,n,pl);
+    const t=document.createElement('div');t.className='st';t.textContent=clp(c.precio*c.cant);r.append(a,q,t);L.append(r)}
+  $('vTot').textContent=clp(cartTotal());const empty=!st.cart.length;$('pTar').disabled=empty;$('pEfe').disabled=empty;if(empty)$('cashBox').classList.add('hide');calcVuelto()}
+function calcVuelto(){const r=toInt($('vRec').value)||0,t=cartTotal();$('vVue').textContent=r>=t&&r?clp(r-t):'—'}
+$('vScan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();processScan($('vScan').value)}});
+$('vFind').addEventListener('input',()=>{const q=$('vFind').value.trim().toLowerCase(),H=$('vHits');H.replaceChildren();if(q.length<2)return;
+  for(const it of st.items.filter(i=>String(i.data.nombre||'').toLowerCase().includes(q)).slice(0,6)){const b=document.createElement('button');b.type='button';
+    const l=document.createElement('span');l.textContent=it.data.nombre||'Producto';const p=document.createElement('span');p.textContent=clp(it.data.precio);b.append(l,p);b.onclick=()=>addItem(it);H.append(b)}});
+$('vRec').addEventListener('input',calcVuelto);$('vRec').addEventListener('blur',()=>{const n=toInt($('vRec').value);$('vRec').value=n?clp(n):''});
+$('vClear').onclick=()=>{st.cart=[];renderCart();$('vScan').focus()};
+$('pTar').onclick=()=>finishSale('tarjeta');
+$('pEfe').onclick=()=>{$('cashBox').classList.remove('hide');$('vRec').focus()};
+$('pEfeOk').onclick=()=>{const r=toInt($('vRec').value);if(r&&r<cartTotal()){say('Lo recibido es menos que el total.','w');return}finishSale('efectivo',r||null)};
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+function fmtFecha(iso){const d=new Date(iso);return pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear()+'  '+pad(d.getHours())+':'+pad(d.getMinutes())}
+const TICKET_CSS='.t{font:12px/1.35 "Courier New",monospace;color:#000;width:48mm;break-inside:avoid;page-break-inside:avoid}.t h1{font-size:15px;margin:0;text-align:center;letter-spacing:.02em}.t .c{text-align:center}.t hr{border:0;border-top:1px dashed #000;margin:6px 0}.t .l{display:flex;justify-content:space-between;gap:6px}.t .l span:last-child{white-space:nowrap}.t .big{font-size:17px;font-weight:700}.t .n{font-size:11px;text-align:center;margin-top:6px}';
+function ticketHTML(v){let h='<div class="t"><h1>'+esc(TIENDA.nombre)+'</h1><div class="c">'+esc(TIENDA.dir)+'</div><div class="c">'+esc(fmtFecha(v.fecha))+'</div><div class="c">Comprobante N° '+esc(v.numero)+'</div><hr>';
+  for(const it of v.items)h+='<div>'+esc(it.nombre)+'</div><div class="l"><span>'+esc(it.cant)+' x '+esc(clp(it.precio))+'</span><span>'+esc(clp(it.precio*it.cant))+'</span></div>';
+  h+='<hr><div class="l big"><span>TOTAL</span><span>'+esc(clp(v.total))+'</span></div><div class="l"><span>Pago</span><span>'+(v.pago==='tarjeta'?'Tarjeta':'Efectivo')+'</span></div>';
+  if(v.pago==='efectivo'&&v.recibido)h+='<div class="l"><span>Recibido</span><span>'+esc(clp(v.recibido))+'</span></div><div class="l"><span>Vuelto</span><span>'+esc(clp(v.recibido-v.total))+'</span></div>';
+  return h+'<hr><div class="c">¡Gracias por su compra!</div><div class="n">Comprobante interno, no válido como boleta</div></div>'}
+function printTicket(v){const html=ticketHTML(v);const T=$('ticket');T.innerHTML='<style>'+TICKET_CSS+'</style>'+html;
+  setTimeout(()=>{try{window.print()}catch(e){}},50)}
+async function finishSale(pago,recibido){if(!st.cart.length||!st.db)return;if(st.selling)return;st.selling=true;
+  const now=new Date();const v={fecha:now.toISOString(),numero:String(now.getFullYear()).slice(2)+pad(now.getMonth()+1)+pad(now.getDate())+'-'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds()),
+    items:st.cart.map(c=>({id:c.id,codigo:c.codigo,nombre:c.nombre,precio:c.precio,cant:c.cant})),total:cartTotal(),pago,recibido:recibido||null,vendedor:quienSoy()};
+  try{await st.db.collection('ventas').doc(v.numero).set(v);
+    for(const c of v.items){const it=st.items.find(x=>x.id===c.id);if(!it)continue;const row={...it.data,stock:Math.max(0,stk(it.data)-c.cant),actualizado:new Date().toISOString()};
+      if(row.estado==='subido')row.stockPendiente=true;try{await st.db.collection('productos').doc(c.id).set(row)}catch(e){}}
+    st.cart=[];$('vRec').value='';$('cashBox').classList.add('hide');renderCart();say('Venta guardada: '+clp(v.total)+' ('+pago+'). Imprimiendo…');
+    printTicket(v);$('vScan').focus()}
+  catch(e){say('No se pudo guardar la venta: '+(e.message||e),'b')}finally{st.selling=false}}
+function renderSales(){const L=$('sList');L.replaceChildren();const hoy=new Date();const today=st.sales.filter(v=>{const d=new Date(v.fecha);return d.toDateString()===hoy.toDateString()});
+  const t=today.filter(v=>v.pago==='tarjeta').reduce((a,v)=>a+v.total,0),e=today.filter(v=>v.pago==='efectivo').reduce((a,v)=>a+v.total,0);
+  const S=$('sSum');S.replaceChildren();for(const [l,n] of [['Ventas',today.length],['Tarjeta',clp(t)],['Efectivo',clp(e)],['Total',clp(t+e)]]){const d=document.createElement('div');const b=document.createElement('b');b.textContent=n;d.append(b,l);S.append(d)}
+  if(!today.length){const p=document.createElement('p');p.className='note';p.textContent='Aún no hay ventas hoy.';L.append(p)}
+  for(const v of today){const r=document.createElement('div');r.className='srow';const a=document.createElement('span');const d=new Date(v.fecha);
+    a.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+' · '+(v.items||[]).reduce((x,i)=>x+i.cant,0)+' prod. · '+(v.pago==='tarjeta'?'Tarjeta':'Efectivo');
+    const b=document.createElement('b');b.textContent=clp(v.total);const bt=document.createElement('button');bt.type='button';bt.textContent='Reimprimir';bt.onclick=()=>printTicket(v);r.append(a,b,bt);L.append(r)}}
+
+// ---------- Firebase ----------
+const firebaseConfig={apiKey:"AIzaSyAZiQlngoF14dRBgwdb5CXetzdkd_Q4bfM",authDomain:"nelly-boutique-fd234.firebaseapp.com",projectId:"nelly-boutique-fd234",storageBucket:"nelly-boutique-fd234.firebasestorage.app",messagingSenderId:"1049830766794",appId:"1:1049830766794:web:e65a5c1cfa74e5bc1b1c33"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+say('Conectando…');
+auth.onAuthStateChanged(user=>{
+  if(!user)return;
+  st.uid=user.uid;st.db=firebase.firestore();
+  const t=setTimeout(()=>say('No puedo conectar con la base de datos todavía. Revisa tu conexión.','w'),10000);
+  st.db.collection('ventas').orderBy('fecha','desc').limit(200).onSnapshot(s=>{st.sales=s.docs.map(d=>d.data());renderSales()},()=>{});
+  st.db.collection('productos').orderBy('actualizado','desc').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(t);st.items=s.docs.map(d=>({id:d.id,data:d.data()}));render()},err=>{clearTimeout(t);say('Error de base de datos: '+err.message,'b')});
+  say('');
+});
+auth.signInAnonymously().catch(e=>say('No se pudo conectar: '+e.message,'b'));
+
+{let m=null;try{m=localStorage.getItem('inv-mode')}catch(e){}setMode(m==='venta'?'venta':'cap')}
+{const ul=null;} // (placeholder, reglas ya aplicadas en formulario)
+}
+</script>
+</body>
+</html>

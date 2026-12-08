@@ -87,6 +87,14 @@ main{display:grid;gap:24px;padding:16px max(4vw,16px) 48px;max-width:1100px;marg
   <label style="flex:1 1 220px;margin:0"><span style="display:none">Tu nombre</span><input id="quienSoy" placeholder="Tu nombre (para saber quién cargó cada producto)"></label>
 </div>
 <div id="status" role="status"></div>
+<details style="margin:12px max(4vw,16px) 0;max-width:1100px;margin-inline:auto">
+  <summary style="cursor:pointer;font-weight:700;color:var(--acc);min-height:44px;display:flex;align-items:center">Importar copia de seguridad (una sola vez)</summary>
+  <div class="panel" style="margin-top:8px">
+    <p class="note">Sube acá el archivo <code>inventario-backup.json</code> que descargaste desde el botón "Descargar copia para el link" en Claude, para traer lo que ya tenías cargado.</p>
+    <input type="file" id="fImport" accept="application/json">
+    <p class="note" id="importNote"></p>
+  </div>
+</details>
 
 <main>
 <section id="cap" class="panel" aria-labelledby="capT">
@@ -324,6 +332,23 @@ function renderSales(){const L=$('sList');L.replaceChildren();const hoy=new Date
     a.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+' · '+(v.items||[]).reduce((x,i)=>x+i.cant,0)+' prod. · '+(v.pago==='tarjeta'?'Tarjeta':'Efectivo');
     const b=document.createElement('b');b.textContent=clp(v.total);const bt=document.createElement('button');bt.type='button';bt.textContent='Reimprimir';bt.onclick=()=>printTicket(v);r.append(a,b,bt);L.append(r)}}
 
+$('fImport').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!st.db){$('importNote').textContent='Espera a que conecte con la base de datos e intenta de nuevo.';return}
+  $('importNote').textContent='Leyendo archivo…';
+  try{
+    const json=JSON.parse(await f.text());
+    const prods=Array.isArray(json.productos)?json.productos:[];
+    const ventas=Array.isArray(json.ventas)?json.ventas:[];
+    let ok=0,fail=0;
+    for(const p of prods){const id=p.id;const row={...p};delete row.id;if(!id)continue;
+      try{await st.db.collection('productos').doc(id).set(row);ok++}catch(err){fail++}
+      $('importNote').textContent='Importando productos… '+ok+'/'+prods.length;}
+    for(const v of ventas){if(!v.numero)continue;
+      try{await st.db.collection('ventas').doc(v.numero).set(v);ok++}catch(err){fail++}}
+    $('importNote').textContent='Listo: '+ok+' documentos importados'+(fail?', '+fail+' con error':'')+'.';
+  }catch(err){$('importNote').textContent='El archivo no se pudo leer: '+(err.message||err)}
+};
 // ---------- Firebase ----------
 const firebaseConfig={apiKey:"AIzaSyAZiQlngoF14dRBgwdb5CXetzdkd_Q4bfM",authDomain:"nelly-boutique-fd234.firebaseapp.com",projectId:"nelly-boutique-fd234",storageBucket:"nelly-boutique-fd234.firebasestorage.app",messagingSenderId:"1049830766794",appId:"1:1049830766794:web:e65a5c1cfa74e5bc1b1c33"};
 firebase.initializeApp(firebaseConfig);

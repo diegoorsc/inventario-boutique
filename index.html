@@ -201,7 +201,7 @@ body[data-mode=factura] .modebar details{display:none}
   <h2 id="facT">Carga masiva desde factura o boleta</h2>
   <p class="note">Sube la foto (o varias) de la factura del proveedor. Claude saca cada producto y te propone el precio de venta según tus reglas. Tú apruebas antes de guardar.</p>
   <label class="scan" for="fFac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h12v14H7z"/><path d="M4 6v15h13"/><path d="m9 14 3-4 2 3 2-2 2 3"/></svg><span><b>Subir fotos de la factura</b><small id="facFilesNote">Puedes elegir varias a la vez</small></span><input type="file" accept="image/*" multiple id="fFac"></label>
-  <label class="scan" for="fFacCat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 15l4-4 3 3 5-6 4 5"/></svg><span><b>Subir catálogo del proveedor (opcional)</b><small id="facCatFilesNote">Fotos donde se vea color, nombre o modelo de cada producto</small></span><input type="file" accept="image/*" multiple id="fFacCat"></label>
+  <label class="scan" for="fFacCat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 15l4-4 3 3 5-6 4 5"/></svg><span><b>Subir catálogo del proveedor (opcional)</b><small id="facCatFilesNote">Fotos o PDF — donde se vea color, nombre o modelo de cada producto</small></span><input type="file" accept="image/*,application/pdf" multiple id="fFacCat"></label>
   <details id="reglasDet">
     <summary>Reglas de precio (edítalas cuando quieras)</summary>
     <label for="reglasPrecio">Explícaselas como si se las dijeras a una persona</label>
@@ -550,7 +550,48 @@ st.facImgs=[];st.facCatImgs=[];st.facItems=[];
 try{$('reglasPrecio').value=localStorage.getItem('inv-reglas-precio')||''}catch(e){}
 $('bReglasGuardar').onclick=()=>{try{localStorage.setItem('inv-reglas-precio',$('reglasPrecio').value)}catch(e){}$('bReglasGuardar').textContent='Guardadas';setTimeout(()=>$('bReglasGuardar').textContent='Guardar reglas',1500)};
 $('fFac').onchange=e=>{st.facImgs=Array.from(e.target.files||[]);$('facFilesNote').textContent=st.facImgs.length?st.facImgs.length+' foto(s) elegidas':'Puedes elegir varias a la vez';$('bFacAnalizar').disabled=!(st.sample&&st.facImgs.length)};
-$('fFacCat').onchange=e=>{st.facCatImgs=Array.from(e.target.files||[]);$('facCatFilesNote').textContent=st.facCatImgs.length?st.facCatImgs.length+' foto(s) de catálogo elegidas':'Fotos donde se vea color, nombre o modelo de cada producto'};
+const FAC_CAT_NOTE_DEFAULT='Fotos o PDF — donde se vea color, nombre o modelo de cada producto';
+let pdfjsReady=null;
+function ensurePdfJs(){
+  if(!pdfjsReady)pdfjsReady=new Promise((res,rej)=>{
+    if(window.pdfjsLib)return res();
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()}catch(e){rej(e)}};
+    s.onerror=()=>rej(new Error('no se pudo cargar el lector de PDF (revisa la conexión a internet)'));
+    document.head.appendChild(s);
+  });
+  return pdfjsReady;
+}
+async function pdfToImages(file,maxPages=15){
+  await ensurePdfJs();
+  const buf=await file.arrayBuffer();
+  const doc=await pdfjsLib.getDocument({data:buf}).promise;
+  const n=Math.min(doc.numPages,maxPages);const out=[];
+  for(let p=1;p<=n;p++){
+    const page=await doc.getPage(p);const vp=page.getViewport({scale:2});
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.85));
+    if(blob)out.push(blob);
+  }
+  return out;
+}
+$('fFacCat').onchange=async e=>{
+  const files=Array.from(e.target.files||[]);
+  if(!files.length){st.facCatImgs=[];$('facCatFilesNote').textContent=FAC_CAT_NOTE_DEFAULT;return}
+  $('facCatFilesNote').textContent='Leyendo archivos…';
+  try{
+    const imgs=[];let pdfs=0,pages=0,fotos=0;
+    for(const f of files){
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){pdfs++;const ps=await pdfToImages(f);pages+=ps.length;imgs.push(...ps)}
+      else{fotos++;imgs.push(f)}
+    }
+    st.facCatImgs=imgs;
+    const parts=[];if(fotos)parts.push(fotos+' foto(s)');if(pdfs)parts.push(pdfs+' PDF ('+pages+' página'+(pages===1?'':'s')+')');
+    $('facCatFilesNote').textContent=parts.length?parts.join(' + ')+' listos':FAC_CAT_NOTE_DEFAULT;
+  }catch(err){st.facCatImgs=[];$('facCatFilesNote').textContent='No se pudo leer el PDF: '+(err.message||err)}
+};
 
 function normTxt(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
 const COLOR_WORDS=['negro','negra','blanco','blanca','azul','rojo','roja','verde','amarillo','amarilla','rosado','rosada','rosa','gris','cafe','beige','celeste','morado','lila','dorado','dorada','plateado','plateada','crema','camel','nude','burdeo','vino'];
@@ -623,7 +664,7 @@ function renderFacList(){const L=$('facList');L.replaceChildren();
     if(!it.codigo){const m=document.createElement('div');m.className='note w';m.textContent='Sin código de barras: podrás escanearlo y completarlo después desde la ficha.';row.append(m)}
     L.append(row)});
 }
-$('bFacCancel').onclick=()=>{st.facItems=[];st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent='Fotos donde se vea color, nombre o modelo de cada producto';$('facQueueWrap').classList.add('hide');$('facNote').textContent='';$('bFacAnalizar').disabled=true};
+$('bFacCancel').onclick=()=>{st.facItems=[];st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent=FAC_CAT_NOTE_DEFAULT;$('facQueueWrap').classList.add('hide');$('facNote').textContent='';$('bFacAnalizar').disabled=true};
 $('bFacGuardar').onclick=async()=>{
   if(!st.db){$('facNote').textContent='La base de datos no está disponible.';return}
   const b=$('bFacGuardar');b.disabled=true;b.textContent='Guardando…';let ok=0,fail=0;
@@ -640,7 +681,7 @@ $('bFacGuardar').onclick=async()=>{
     }
     $('facNote').textContent='Guardados '+ok+' productos'+(fail?', '+fail+' no se pudieron guardar (revisa nombre/precio)':'')+'.';
     st.facItems=st.facItems.filter(it=>!it.incluir);renderFacList();
-    if(!st.facItems.length){$('facQueueWrap').classList.add('hide');st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent='Fotos donde se vea color, nombre o modelo de cada producto';$('bFacAnalizar').disabled=true}
+    if(!st.facItems.length){$('facQueueWrap').classList.add('hide');st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent=FAC_CAT_NOTE_DEFAULT;$('bFacAnalizar').disabled=true}
   }finally{b.disabled=false;b.textContent='Aprobar y guardar marcados'}
 };
 

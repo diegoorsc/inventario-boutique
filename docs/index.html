@@ -83,7 +83,7 @@ main{display:grid;gap:20px;padding:20px max(4vw,16px) 64px;max-width:1160px;marg
 
 <header>
   <div><h1>Inventario boutique</h1><p>Versión de link: funciona sin abrir Claude. Nelly Boutique, Illapel.</p></div>
-  <div class="stats"><div><b id="nTot">0</b>productos</div><div><b id="nUni">0</b>unidades</div></div>
+  <div class="stats"><div><b id="nTot">0</b>productos</div><div><b id="nUni">0</b>unidades</div><div><b id="nPen">0</b>por subir</div><div><b id="nSub">0</b>en TUU</div></div>
 </header>
 <div class="modebar">
   <div class="seg" role="group" aria-label="Modo de uso"><button type="button" id="mCap" aria-pressed="false">Agregar</button><button type="button" id="mVen" aria-pressed="false">Vender</button></div>
@@ -271,6 +271,7 @@ function render(){
   const q=$('q').value.trim().toLowerCase(),fe=$('fEst').value;
   const rows=st.items.filter(i=>{const d=i.data;if(fe&&d.estado!==fe)return false;if(!q)return true;return [d.nombre,d.marca,d.codigo,d.sku].some(x=>String(x||'').toLowerCase().includes(q))});
   $('nTot').textContent=st.items.length;$('nUni').textContent=st.items.reduce((a,i)=>a+stk(i.data),0);
+  $('nPen').textContent=st.items.filter(i=>i.data.estado==='pendiente').length;$('nSub').textContent=st.items.filter(i=>i.data.estado==='subido').length;
   if(st.dupId){const it=st.items.find(x=>x.id===st.dupId);if(it)showDup(it);else hideDup()}
   const L=$('list');L.replaceChildren();
   if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent=st.items.length?'Nada coincide con la búsqueda.':'Aún no hay productos.';L.append(e);return}

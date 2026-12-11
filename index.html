@@ -55,7 +55,7 @@ header p{margin:4px 0 0;color:var(--mute)}
 body[data-mode=pc] .m-cel,body[data-mode=cel] .m-pc{display:none!important}
 </style>
 <div class="modebar">
-  <div class="seg" role="group" aria-label="Modo de uso"><button type="button" id="mCel" aria-pressed="false">Celular</button><button type="button" id="mPc" aria-pressed="false">Computador</button><button type="button" id="mVen" aria-pressed="false">Vender</button></div>
+  <div class="seg" role="group" aria-label="Modo de uso"><button type="button" id="mCel" aria-pressed="false">Celular</button><button type="button" id="mPc" aria-pressed="false">Computador</button><button type="button" id="mVen" aria-pressed="false">Vender</button><button type="button" id="mFac" aria-pressed="false">Factura</button></div>
   <details><summary>¿Primera vez? Cómo cargar productos</summary>
     <div class="help">
       <ol class="m-pc"><li>Haz clic en el cuadro de código y pasa el producto por el <b>lector de código de barras</b>.</li><li>Si el producto ya existe, toca <b>+1 unidad</b>.</li><li>Si es nuevo, saca la <b>foto del producto</b> con la cámara del computador. Claude llena la ficha solo.</li><li>Revisa el nombre y el precio, y toca <b>Guardar</b>. El cursor vuelve al lector para el siguiente.</li></ol>
@@ -150,6 +150,15 @@ body[data-mode=pc] .shots{grid-template-columns:1fr}body[data-mode=pc] .shot{asp
 <style>
 body[data-mode=venta] #cap{display:none}body:not([data-mode=venta]) #venta{display:none}
 body[data-mode=venta] .modebar details{display:none}
+body[data-mode=factura] #cap{display:none}body[data-mode=factura] #venta{display:none}body:not([data-mode=factura]) #factura{display:none}
+body[data-mode=factura] .modebar details{display:none}
+.facrow{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--bg)}
+.facrow .fhead{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.facrow .fhead input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.facrow .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.facrow .fgrid .full{grid-column:1/-1}
+.facrow .motivo{font-size:13px;color:var(--mute);margin-top:6px}
+.facrow.off{opacity:.45}
 #venta .vscan{font-size:24px;font-weight:800;letter-spacing:.06em;min-height:60px;border:2px solid var(--acc)}
 .cart{display:grid;gap:8px;margin:12px 0}
 .ci{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
@@ -186,6 +195,28 @@ body[data-mode=venta] .modebar details{display:none}
   <div class="actions"><button type="button" id="vClear">Vaciar venta</button><button type="button" id="vInstall" class="hide">Instalar como app (imprime directo)</button></div>
   <p class="note" id="printNote"></p>
   <div class="sales"><h3>Ventas de hoy</h3><div class="sum" id="sSum"></div><div id="sList"></div></div>
+</section>
+
+<section id="factura" class="panel" aria-labelledby="facT">
+  <h2 id="facT">Carga masiva desde factura o boleta</h2>
+  <p class="note">Sube la foto (o varias) de la factura del proveedor. Claude saca cada producto y te propone el precio de venta según tus reglas. Tú apruebas antes de guardar.</p>
+  <label class="scan" for="fFac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h12v14H7z"/><path d="M4 6v15h13"/><path d="m9 14 3-4 2 3 2-2 2 3"/></svg><span><b>Subir fotos de la factura</b><small id="facFilesNote">Puedes elegir varias a la vez</small></span><input type="file" accept="image/*" multiple id="fFac"></label>
+  <details id="reglasDet">
+    <summary>Reglas de precio (edítalas cuando quieras)</summary>
+    <label for="reglasPrecio">Explícaselas como si se las dijeras a una persona</label>
+    <textarea id="reglasPrecio" rows="6" placeholder="Ej: Para productos Ziol, el precio de venta es el doble del precio costo más un margen, redondeado a una terminación tipo 15.990 / 18.990 / 19.990. Para productos Bubba, depende del % de descuento que nos hicieron en el outlet (te lo diré abajo cada vez). Si ya tengo cargado el mismo modelo en otro color, usa ese mismo precio — a menos que el nuevo sea negro, ahí aplica la fórmula igual."></textarea>
+    <div class="actions"><button type="button" id="bReglasGuardar">Guardar reglas</button></div>
+  </details>
+  <div class="row">
+    <div class="full"><label for="descOutlet">¿Descuento outlet esta vez? (%, opcional — para la regla de Bubba u otras)</label><input id="descOutlet" inputmode="numeric" placeholder="Ej: 30"></div>
+  </div>
+  <div class="actions"><button class="pri" id="bFacAnalizar" disabled>Procesar factura</button></div>
+  <p class="note" id="facNote"></p>
+  <div id="facQueueWrap" class="hide">
+    <h3>Productos detectados — revisa el precio y aprueba</h3>
+    <div id="facList"></div>
+    <div class="actions"><button type="button" id="bFacCancel">Cancelar todo</button><button class="pri" type="button" id="bFacGuardar">Aprobar y guardar marcados</button></div>
+  </div>
 </section>
 <div id="ticket" aria-hidden="true"></div>
 
@@ -341,9 +372,9 @@ $('qRetry').onclick=()=>{st.limitHit=false;say('Reintentando…');runQueue()};
 $('qClear').onclick=()=>{st.queue=[];st.draftId=null;clearForm();renderQueue()};
 
 // Modo celular / computador
-function setMode(m){st.mode=m;document.body.dataset.mode=m;for(const [id,v] of [['mCel','cel'],['mPc','pc'],['mVen','venta']])$(id).setAttribute('aria-pressed',m===v);
+function setMode(m){st.mode=m;document.body.dataset.mode=m;for(const [id,v] of [['mCel','cel'],['mPc','pc'],['mVen','venta'],['mFac','factura']])$(id).setAttribute('aria-pressed',m===v);
   try{localStorage.setItem('inv-mode',m)}catch(e){}if(m==='pc')$('scanIn').focus();else closeCam();if(m==='venta'){renderCart();$('vScan').focus()}}
-$('mCel').onclick=()=>setMode('cel');$('mPc').onclick=()=>setMode('pc');$('mVen').onclick=()=>setMode('venta');
+$('mCel').onclick=()=>setMode('cel');$('mPc').onclick=()=>setMode('pc');$('mVen').onclick=()=>setMode('venta');$('mFac').onclick=()=>setMode('factura');
 
 // ---------- Venta y comprobante ----------
 const TIENDA={nombre:'NELLY BOUTIQUE',dir:'Constitución 538'};
@@ -513,6 +544,98 @@ $('frm').onsubmit=async e=>{
   finally{b.disabled=false;b.textContent=st.editId?'Guardar cambios':'Guardar producto'}
 };
 
+// ---------- Carga masiva desde factura ----------
+st.facImgs=[];st.facItems=[];
+try{$('reglasPrecio').value=localStorage.getItem('inv-reglas-precio')||''}catch(e){}
+$('bReglasGuardar').onclick=()=>{try{localStorage.setItem('inv-reglas-precio',$('reglasPrecio').value)}catch(e){}$('bReglasGuardar').textContent='Guardadas';setTimeout(()=>$('bReglasGuardar').textContent='Guardar reglas',1500)};
+$('fFac').onchange=e=>{st.facImgs=Array.from(e.target.files||[]);$('facFilesNote').textContent=st.facImgs.length?st.facImgs.length+' foto(s) elegidas':'Puedes elegir varias a la vez';$('bFacAnalizar').disabled=!(st.sample&&st.facImgs.length)};
+
+function normTxt(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
+const COLOR_WORDS=['negro','negra','blanco','blanca','azul','rojo','roja','verde','amarillo','amarilla','rosado','rosada','rosa','gris','cafe','beige','celeste','morado','lila','dorado','dorada','plateado','plateada','crema','camel','nude','burdeo','vino'];
+function stripColor(s){let t=' '+normTxt(s)+' ';for(const c of COLOR_WORDS)t=t.replace(new RegExp('\\b'+c+'\\b','g'),' ');return t.replace(/\s+/g,' ').trim()}
+function overlap(a,b){const A=new Set(a.split(' ').filter(Boolean)),B=new Set(b.split(' ').filter(Boolean));if(!A.size||!B.size)return 0;let n=0;for(const w of A)if(B.has(w))n++;return n/Math.max(A.size,B.size)}
+function candidatosFor(it){const marca=normTxt(it.marca);if(!marca)return[];const base=stripColor(it.nombre||'');
+  return st.items.filter(x=>normTxt(x.data.marca)===marca&&x.data.precio)
+    .map(x=>({nombre:x.data.nombre,color:x.data.color||'',precio:x.data.precio,score:overlap(stripColor(x.data.nombre),base)}))
+    .filter(x=>x.score>=0.4).sort((a,b)=>b.score-a.score).slice(0,4)
+    .map(({nombre,color,precio})=>({nombre,color,precio}))}
+
+const FAC_PROMPT_EXTRACT=`Eres asistente de inventario de una boutique en Chile. Te doy foto(s) de una factura o boleta de un proveedor con una lista de productos.
+Devuelve SOLO un JSON: {"items":[{"nombre":nombre corto de catálogo en español (sin repetir la marca si ya va en "marca"),"marca":string,"categoria":una de Poleras, Camisas, Pantalones, Jeans, Polerones, Chaquetas, Vestidos, Calzado, Carteras, Accesorios, Perfumes u otra breve,"color":string o null,"talla":string o null,"material":string o null,"sku":código de modelo o referencia del proveedor tal como aparece, o null,"codigo_barras":dígitos de código de barras si aparecen impresos, o null,"cantidad":número de unidades de esa línea (entero, mínimo 1),"precio_costo":precio unitario que paga la tienda según el documento, en pesos chilenos, sin signo $ (número)}]}
+Una fila del documento = un item. Si una fila trae varias tallas o colores en columnas distintas, sepáralas en items distintos, repitiendo el resto de los datos. No inventes nada que no veas: usa null.`;
+
+$('bFacAnalizar').onclick=async()=>{
+  if(!st.sample||!st.facImgs.length)return;const b=$('bFacAnalizar');b.disabled=true;b.textContent='Leyendo factura…';$('facNote').textContent='';
+  try{
+    const images=[];for(const f of st.facImgs)images.push(await shrink(f,1800));
+    const r1=await st.sample.json(FAC_PROMPT_EXTRACT,{images,modelTier:'quick'});
+    const raw=Array.isArray(r1&&r1.items)?r1.items:[];
+    if(!raw.length){$('facNote').textContent='No se detectó ningún producto en la(s) foto(s). Prueba con mejor luz o más cerca.';return}
+    b.textContent='Calculando precios…';
+    const conCandidatos=raw.map(it=>({...it,candidatos:candidatosFor(it)}));
+    const reglas=($('reglasPrecio').value||'').trim()||'Sin reglas especiales: usa buen criterio minorista y redondea a terminación .990.';
+    const desc=toInt($('descOutlet').value);
+    const FAC_PROMPT_PRICE=`Eres quien pone el precio de venta a productos nuevos de una boutique en Chile, siguiendo las reglas que dio la dueña.
+Reglas de precio (en sus propias palabras):
+"""${reglas}"""
+${desc?`Descuento outlet de esta carga: ${desc}%.\n`:''}Para cada producto de la lista: usa su "precio_costo" y las reglas para calcular "precio_venta". Si trae "candidatos" (productos ya cargados de la misma marca y modelo parecido en otro color), y alguno es claramente el mismo modelo, usa EXACTAMENTE ese mismo precio — excepto si el color de este producto es negro, ahí aplica la fórmula igual y no copies el precio del candidato. Si ninguna regla aplica claramente, redondea a terminación .990. Explica en máximo una frase corta en "motivo" cómo llegaste al precio.
+Devuelve SOLO JSON: {"items":[{"precio_venta":numero,"motivo":"..."}]}, en el mismo orden y la misma cantidad de items que te paso a continuación (no agregues ni quites).
+Productos: ${JSON.stringify(conCandidatos)}`;
+    const r2=await st.sample.json(FAC_PROMPT_PRICE,{modelTier:'quick'});
+    const precios=Array.isArray(r2&&r2.items)?r2.items:[];
+    st.facItems=raw.map((it,i)=>{const p=precios[i]||{};const nombre=String(it.nombre||'').trim();
+      return {id:'f'+i,incluir:true,nombre,marca:String(it.marca||'').trim(),categoria:String(it.categoria||'').trim(),
+        color:String(it.color||'').trim(),talla:String(it.talla||'').trim(),material:String(it.material||'').trim(),
+        sku:String(it.sku||'').trim(),codigo:String(it.codigo_barras||'').trim(),cantidad:Math.max(1,parseInt(it.cantidad,10)||1),
+        precioCosto:toInt(it.precio_costo),precio:toInt(p.precio_venta)||null,motivo:p.motivo||'',
+        esSet:SET_RE.test(nombre),esSpray:isSprayName(nombre)}});
+    renderFacList();$('facQueueWrap').classList.remove('hide');$('facNote').textContent='Detectados '+st.facItems.length+' productos. Revisa los precios antes de guardar.';
+  }catch(e){if(e.code==='rate_limited'){pauseAI(e);$('facNote').textContent='Claude está en pausa por límite de uso. Intenta en unos minutos.';return}
+    $('facNote').textContent=e.code==='not_granted'?'No diste permiso para usar Claude en esta página.':'No se pudo procesar: '+(e.message||e)}
+  finally{b.disabled=!(st.sample&&st.facImgs.length);b.textContent='Procesar factura'}
+};
+
+function renderFacList(){const L=$('facList');L.replaceChildren();
+  st.facItems.forEach((it,idx)=>{
+    const row=document.createElement('div');row.className='facrow'+(it.incluir?'':' off');
+    const head=document.createElement('div');head.className='fhead';
+    const chk=document.createElement('input');chk.type='checkbox';chk.checked=it.incluir;chk.onchange=()=>{it.incluir=chk.checked;row.classList.toggle('off',!it.incluir)};
+    const h=document.createElement('b');h.textContent=(idx+1)+'. '+(it.nombre||'(sin nombre)')+' · '+(it.marca||'sin marca');
+    head.append(chk,h);row.append(head);
+    const grid=document.createElement('div');grid.className='fgrid';
+    const field=(label,key,type)=>{const w=document.createElement('div');if(type==='full')w.className='full';
+      const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');
+      i.value=key==='precio'?(it.precio!=null?clp(it.precio):''):(it[key]??'');
+      i.oninput=()=>{if(key==='precio'||key==='cantidad'){const n=toInt(i.value);it[key]=n;if(key==='precio')i.value=n?clp(n):''}else it[key]=i.value};
+      if(key==='precio')i.addEventListener('blur',()=>{const n=toInt(i.value);i.value=n?clp(n):''});
+      w.append(l,i);return w};
+    grid.append(field('Nombre','nombre','full'),field('Marca','marca'),field('Color','color'),field('Talla','talla'),field('SKU','sku'),field('Código de barras','codigo'),field('Costo','precioCosto'),field('Precio venta','precio'),field('Stock (cantidad)','cantidad'));
+    row.append(grid);
+    if(it.motivo){const m=document.createElement('div');m.className='motivo';m.textContent='Claude: '+it.motivo;row.append(m)}
+    if(!it.codigo){const m=document.createElement('div');m.className='note w';m.textContent='Sin código de barras: podrás escanearlo y completarlo después desde la ficha.';row.append(m)}
+    L.append(row)});
+}
+$('bFacCancel').onclick=()=>{st.facItems=[];st.facImgs=[];$('fFac').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facQueueWrap').classList.add('hide');$('facNote').textContent='';$('bFacAnalizar').disabled=true};
+$('bFacGuardar').onclick=async()=>{
+  if(!st.db){$('facNote').textContent='La base de datos no está disponible.';return}
+  const b=$('bFacGuardar');b.disabled=true;b.textContent='Guardando…';let ok=0,fail=0;
+  try{
+    for(const it of st.facItems){
+      if(!it.incluir)continue;
+      if(!it.nombre||!it.precio){fail++;continue}
+      const rule=fixedPrice(it.marca,it.esSet,it.esSpray);const precio=rule?rule.precio:it.precio;
+      const now=new Date().toISOString();
+      const row={codigo:it.codigo||'',nombre:it.nombre,marca:it.marca,categoria:it.categoria,color:it.color,talla:it.talla,material:it.material,sku:it.sku,
+        precio,descripcion:'',stock:Math.max(1,it.cantidad||1),esSet:it.esSet,esSpray:it.esSpray,estado:'pendiente',actualizado:now,creado:now,
+        cargadoPor:st.uid||null,origenFactura:true};
+      try{await st.db.collection('productos').add(row);ok++}catch(e){fail++}
+    }
+    $('facNote').textContent='Guardados '+ok+' productos'+(fail?', '+fail+' no se pudieron guardar (revisa nombre/precio)':'')+'.';
+    st.facItems=st.facItems.filter(it=>!it.incluir);renderFacList();
+    if(!st.facItems.length){$('facQueueWrap').classList.add('hide');st.facImgs=[];$('fFac').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('bFacAnalizar').disabled=true}
+  }finally{b.disabled=false;b.textContent='Aprobar y guardar marcados'}
+};
+
 function render(){
   const q=$('q').value.trim().toLowerCase(),fe=$('fEst').value;
   const rows=st.items.filter(i=>{const d=i.data;if(fe&&d.estado!==fe)return false;if(!q)return true;return [d.nombre,d.marca,d.codigo,d.sku].some(x=>String(x||'').toLowerCase().includes(q))});
@@ -560,7 +683,7 @@ $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt')
 (async()=>{
   const c=window.claude;if(!c||!c.use){$('list').firstChild.textContent='Abre esta página desde Claude para usar la base de datos.';return}
   const [db,assets,sample,user,downloads,desktop]=await Promise.all([c.use('db'),c.use('assets'),c.use('sample'),c.use('user'),c.use('downloads'),c.use('desktop')]);
-  st.db=db;st.assets=assets;st.sample=sample;st.user=user;st.downloads=downloads;st.desktop=desktop;upd();
+  st.db=db;st.assets=assets;st.sample=sample;st.user=user;st.downloads=downloads;st.desktop=desktop;upd();$('bFacAnalizar').disabled=!(st.sample&&st.facImgs.length);
   try{if(desktop&&desktop.app&&desktop.app.dock){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
     g.fillStyle='#6b1f52';g.beginPath();g.roundRect(16,16,224,224,48);g.fill();g.fillStyle='#fff';g.font='800 150px Manrope,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('N',128,138);
     desktop.app.dock.setIcon(cv.toDataURL('image/png')).catch(()=>{})}}catch(e){}

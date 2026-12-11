@@ -201,6 +201,7 @@ body[data-mode=factura] .modebar details{display:none}
   <h2 id="facT">Carga masiva desde factura o boleta</h2>
   <p class="note">Sube la foto (o varias) de la factura del proveedor. Claude saca cada producto y te propone el precio de venta según tus reglas. Tú apruebas antes de guardar.</p>
   <label class="scan" for="fFac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h12v14H7z"/><path d="M4 6v15h13"/><path d="m9 14 3-4 2 3 2-2 2 3"/></svg><span><b>Subir fotos de la factura</b><small id="facFilesNote">Puedes elegir varias a la vez</small></span><input type="file" accept="image/*" multiple id="fFac"></label>
+  <label class="scan" for="fFacCat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 15l4-4 3 3 5-6 4 5"/></svg><span><b>Subir catálogo del proveedor (opcional)</b><small id="facCatFilesNote">Fotos donde se vea color, nombre o modelo de cada producto</small></span><input type="file" accept="image/*" multiple id="fFacCat"></label>
   <details id="reglasDet">
     <summary>Reglas de precio (edítalas cuando quieras)</summary>
     <label for="reglasPrecio">Explícaselas como si se las dijeras a una persona</label>
@@ -545,10 +546,11 @@ $('frm').onsubmit=async e=>{
 };
 
 // ---------- Carga masiva desde factura ----------
-st.facImgs=[];st.facItems=[];
+st.facImgs=[];st.facCatImgs=[];st.facItems=[];
 try{$('reglasPrecio').value=localStorage.getItem('inv-reglas-precio')||''}catch(e){}
 $('bReglasGuardar').onclick=()=>{try{localStorage.setItem('inv-reglas-precio',$('reglasPrecio').value)}catch(e){}$('bReglasGuardar').textContent='Guardadas';setTimeout(()=>$('bReglasGuardar').textContent='Guardar reglas',1500)};
 $('fFac').onchange=e=>{st.facImgs=Array.from(e.target.files||[]);$('facFilesNote').textContent=st.facImgs.length?st.facImgs.length+' foto(s) elegidas':'Puedes elegir varias a la vez';$('bFacAnalizar').disabled=!(st.sample&&st.facImgs.length)};
+$('fFacCat').onchange=e=>{st.facCatImgs=Array.from(e.target.files||[]);$('facCatFilesNote').textContent=st.facCatImgs.length?st.facCatImgs.length+' foto(s) de catálogo elegidas':'Fotos donde se vea color, nombre o modelo de cada producto'};
 
 function normTxt(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
 const COLOR_WORDS=['negro','negra','blanco','blanca','azul','rojo','roja','verde','amarillo','amarilla','rosado','rosada','rosa','gris','cafe','beige','celeste','morado','lila','dorado','dorada','plateado','plateada','crema','camel','nude','burdeo','vino'];
@@ -560,15 +562,21 @@ function candidatosFor(it){const marca=normTxt(it.marca);if(!marca)return[];cons
     .filter(x=>x.score>=0.4).sort((a,b)=>b.score-a.score).slice(0,4)
     .map(({nombre,color,precio})=>({nombre,color,precio}))}
 
-const FAC_PROMPT_EXTRACT=`Eres asistente de inventario de una boutique en Chile. Te doy foto(s) de una factura o boleta de un proveedor con una lista de productos.
-Devuelve SOLO un JSON: {"items":[{"nombre":nombre corto de catálogo en español (sin repetir la marca si ya va en "marca"),"marca":string,"categoria":una de Poleras, Camisas, Pantalones, Jeans, Polerones, Chaquetas, Vestidos, Calzado, Carteras, Accesorios, Perfumes u otra breve,"color":string o null,"talla":string o null,"material":string o null,"sku":código de modelo o referencia del proveedor tal como aparece, o null,"codigo_barras":dígitos de código de barras si aparecen impresos, o null,"cantidad":número de unidades de esa línea (entero, mínimo 1),"precio_costo":precio unitario que paga la tienda según el documento, en pesos chilenos, sin signo $ (número)}]}
-Una fila del documento = un item. Si una fila trae varias tallas o colores en columnas distintas, sepáralas en items distintos, repitiendo el resto de los datos. No inventes nada que no veas: usa null.`;
+function buildFacExtractPrompt(nFactura,nCatalogo){
+  const base=`Eres asistente de inventario de una boutique en Chile. Te doy foto(s) de una factura o boleta de un proveedor con una lista de productos`+
+    (nCatalogo?` y, además, foto(s) del catálogo del proveedor (muestran cada producto con su modelo/SKU y detalles como color, nombre y estilo).`:'.')+`
+Las primeras ${nFactura} foto(s) son la factura/boleta. `+(nCatalogo?`Las siguientes ${nCatalogo} foto(s) son del catálogo: úsalas para completar nombre, marca, color, categoría y material de cada línea de la factura, cruzando por el código de modelo/SKU o por lo que más se parezca si el código no calza exacto. Si una línea de la factura no aparece en el catálogo, complétala solo con lo que puedas leer en la factura misma.`:'')+`
+Devuelve SOLO un JSON: {"items":[{"nombre":nombre corto de catálogo en español (sin repetir la marca si ya va en "marca"),"marca":string,"categoria":una de Poleras, Camisas, Pantalones, Jeans, Polerones, Chaquetas, Vestidos, Calzado, Carteras, Accesorios, Perfumes u otra breve,"color":string o null,"talla":string o null,"material":string o null,"sku":código de modelo o referencia del proveedor tal como aparece, o null,"codigo_barras":dígitos de código de barras si aparecen impresos, o null,"cantidad":número de unidades de esa línea (entero, mínimo 1),"precio_costo":precio unitario que paga la tienda según la factura, en pesos chilenos, sin signo $ (número)}]}
+Una fila de la factura = un item (ignora las fotos de catálogo para contar filas). Si una fila trae varias tallas o colores en columnas distintas, sepáralas en items distintos, repitiendo el resto de los datos. No inventes nada que no veas en ninguna de las fotos: usa null.`;
+  return base;
+}
 
 $('bFacAnalizar').onclick=async()=>{
   if(!st.sample||!st.facImgs.length)return;const b=$('bFacAnalizar');b.disabled=true;b.textContent='Leyendo factura…';$('facNote').textContent='';
   try{
     const images=[];for(const f of st.facImgs)images.push(await shrink(f,1800));
-    const r1=await st.sample.json(FAC_PROMPT_EXTRACT,{images,modelTier:'quick'});
+    for(const f of st.facCatImgs)images.push(await shrink(f,1800));
+    const r1=await st.sample.json(buildFacExtractPrompt(st.facImgs.length,st.facCatImgs.length),{images,modelTier:'quick'});
     const raw=Array.isArray(r1&&r1.items)?r1.items:[];
     if(!raw.length){$('facNote').textContent='No se detectó ningún producto en la(s) foto(s). Prueba con mejor luz o más cerca.';return}
     b.textContent='Calculando precios…';
@@ -615,7 +623,7 @@ function renderFacList(){const L=$('facList');L.replaceChildren();
     if(!it.codigo){const m=document.createElement('div');m.className='note w';m.textContent='Sin código de barras: podrás escanearlo y completarlo después desde la ficha.';row.append(m)}
     L.append(row)});
 }
-$('bFacCancel').onclick=()=>{st.facItems=[];st.facImgs=[];$('fFac').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facQueueWrap').classList.add('hide');$('facNote').textContent='';$('bFacAnalizar').disabled=true};
+$('bFacCancel').onclick=()=>{st.facItems=[];st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent='Fotos donde se vea color, nombre o modelo de cada producto';$('facQueueWrap').classList.add('hide');$('facNote').textContent='';$('bFacAnalizar').disabled=true};
 $('bFacGuardar').onclick=async()=>{
   if(!st.db){$('facNote').textContent='La base de datos no está disponible.';return}
   const b=$('bFacGuardar');b.disabled=true;b.textContent='Guardando…';let ok=0,fail=0;
@@ -632,7 +640,7 @@ $('bFacGuardar').onclick=async()=>{
     }
     $('facNote').textContent='Guardados '+ok+' productos'+(fail?', '+fail+' no se pudieron guardar (revisa nombre/precio)':'')+'.';
     st.facItems=st.facItems.filter(it=>!it.incluir);renderFacList();
-    if(!st.facItems.length){$('facQueueWrap').classList.add('hide');st.facImgs=[];$('fFac').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('bFacAnalizar').disabled=true}
+    if(!st.facItems.length){$('facQueueWrap').classList.add('hide');st.facImgs=[];st.facCatImgs=[];$('fFac').value='';$('fFacCat').value='';$('facFilesNote').textContent='Puedes elegir varias a la vez';$('facCatFilesNote').textContent='Fotos donde se vea color, nombre o modelo de cada producto';$('bFacAnalizar').disabled=true}
   }finally{b.disabled=false;b.textContent='Aprobar y guardar marcados'}
 };
 

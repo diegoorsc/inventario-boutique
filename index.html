@@ -563,7 +563,7 @@ function ensurePdfJs(){
   });
   return pdfjsReady;
 }
-async function pdfToImages(file,maxPages=15){
+async function pdfToImages(file,maxPages=80){
   await ensurePdfJs();
   const buf=await file.arrayBuffer();
   const doc=await pdfjsLib.getDocument({data:buf}).promise;
@@ -575,21 +575,23 @@ async function pdfToImages(file,maxPages=15){
     const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.85));
     if(blob)out.push(blob);
   }
-  return out;
+  return {blobs:out,total:doc.numPages};
 }
 $('fFacCat').onchange=async e=>{
   const files=Array.from(e.target.files||[]);
   if(!files.length){st.facCatImgs=[];$('facCatFilesNote').textContent=FAC_CAT_NOTE_DEFAULT;return}
   $('facCatFilesNote').textContent='Leyendo archivos…';
   try{
-    const imgs=[];let pdfs=0,pages=0,fotos=0;
+    const imgs=[];let pdfs=0,pages=0,fotos=0,recortado=false;
     for(const f of files){
-      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){pdfs++;const ps=await pdfToImages(f);pages+=ps.length;imgs.push(...ps)}
-      else{fotos++;imgs.push(f)}
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+        pdfs++;const {blobs,total}=await pdfToImages(f);pages+=blobs.length;imgs.push(...blobs);
+        if(blobs.length<total)recortado=true;
+      } else{fotos++;imgs.push(f)}
     }
     st.facCatImgs=imgs;
     const parts=[];if(fotos)parts.push(fotos+' foto(s)');if(pdfs)parts.push(pdfs+' PDF ('+pages+' página'+(pages===1?'':'s')+')');
-    $('facCatFilesNote').textContent=parts.length?parts.join(' + ')+' listos':FAC_CAT_NOTE_DEFAULT;
+    $('facCatFilesNote').textContent=(parts.length?parts.join(' + ')+' listos':FAC_CAT_NOTE_DEFAULT)+(recortado?' — se usaron solo las primeras 80 páginas de un PDF':'');
   }catch(err){st.facCatImgs=[];$('facCatFilesNote').textContent='No se pudo leer el PDF: '+(err.message||err)}
 };
 

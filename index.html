@@ -603,23 +603,49 @@ function candidatosFor(it){const marca=normTxt(it.marca);if(!marca)return[];cons
     .filter(x=>x.score>=0.4).sort((a,b)=>b.score-a.score).slice(0,4)
     .map(({nombre,color,precio})=>({nombre,color,precio}))}
 
-function buildFacExtractPrompt(nFactura,nCatalogo){
-  const base=`Eres asistente de inventario de una boutique en Chile. Te doy foto(s) de una factura o boleta de un proveedor con una lista de productos`+
-    (nCatalogo?` y, además, foto(s) del catálogo del proveedor (muestran cada producto con su modelo/SKU y detalles como color, nombre y estilo).`:'.')+`
-Las primeras ${nFactura} foto(s) son la factura/boleta. `+(nCatalogo?`Las siguientes ${nCatalogo} foto(s) son del catálogo: úsalas para completar nombre, marca, color, categoría y material de cada línea de la factura, cruzando por el código de modelo/SKU o por lo que más se parezca si el código no calza exacto. Si una línea de la factura no aparece en el catálogo, complétala solo con lo que puedas leer en la factura misma.`:'')+`
-Devuelve SOLO un JSON: {"items":[{"nombre":nombre corto de catálogo en español (sin repetir la marca si ya va en "marca"),"marca":string,"categoria":una de Poleras, Camisas, Pantalones, Jeans, Polerones, Chaquetas, Vestidos, Calzado, Carteras, Accesorios, Perfumes u otra breve,"color":string o null,"talla":string o null,"material":string o null,"sku":código de modelo o referencia del proveedor tal como aparece, o null,"codigo_barras":dígitos de código de barras si aparecen impresos, o null,"cantidad":número de unidades de esa línea (entero, mínimo 1),"precio_costo":precio unitario que paga la tienda según la factura, en pesos chilenos, sin signo $ (número)}]}
-Una fila de la factura = un item (ignora las fotos de catálogo para contar filas). Si una fila trae varias tallas o colores en columnas distintas, sepáralas en items distintos, repitiendo el resto de los datos. No inventes nada que no veas en ninguna de las fotos: usa null.`;
-  return base;
+function buildFacExtractPrompt(nFotos){
+  return `Eres asistente de inventario de una boutique en Chile. Te doy ${nFotos} foto(s) de una factura o boleta de un proveedor con una lista de productos.
+Devuelve SOLO un JSON: {"items":[{"nombre":nombre corto en español,"marca":string,"categoria":una de Poleras, Camisas, Pantalones, Jeans, Polerones, Chaquetas, Vestidos, Calzado, Carteras, Accesorios, Perfumes u otra breve,"color":string o null,"talla":string o null,"material":string o null,"sku":código de modelo o referencia del proveedor tal como aparece, o null,"codigo_barras":dígitos de código de barras si aparecen impresos, o null,"cantidad":número de unidades de esa línea (entero, mínimo 1),"precio_costo":precio unitario que paga la tienda según la factura, en pesos chilenos, sin signo $ (número)}]}
+Una fila de la factura = un item. Si una fila trae varias tallas o colores en columnas distintas, sepáralas en items distintos, repitiendo el resto de los datos. No inventes nada que no veas en la foto: usa null.`;
+}
+function buildFacCatalogPrompt(list){
+  return `Tienes foto(s) o páginas del catálogo de un proveedor. Compara esta lista de productos (ya extraídos de una factura) con lo que aparece en el catálogo, cruzando por "sku"/"codigo_barras" o, si no calzan, por el nombre más parecido.
+Productos: ${JSON.stringify(list)}
+Devuelve SOLO JSON: {"updates":[{"idx":0,"nombre":"...","marca":"...","categoria":"...","color":"...","material":"..."}]} — incluye solo los idx donde encontraste una coincidencia clara, y solo los campos que puedas confirmar en el catálogo (omite los demás). No inventes.`;
+}
+async function extractInvoiceItems(shrunkImgs,onProgress){
+  const BATCH=4;let items=[];
+  for(let i=0;i<shrunkImgs.length;i+=BATCH){
+    const batch=shrunkImgs.slice(i,i+BATCH);onProgress&&onProgress(i,shrunkImgs.length);
+    const r=await st.sample.json(buildFacExtractPrompt(batch.length),{images:batch,modelTier:'quick'});
+    if(Array.isArray(r&&r.items))items=items.concat(r.items);
+  }
+  return items;
+}
+async function crossReferenceCatalog(items,shrunkCatImgs,onProgress){
+  const BATCH=4;
+  for(let i=0;i<shrunkCatImgs.length;i+=BATCH){
+    const batch=shrunkCatImgs.slice(i,i+BATCH);onProgress&&onProgress(i,shrunkCatImgs.length);
+    const list=items.map((it,idx)=>({idx,sku:it.sku||'',codigo_barras:it.codigo_barras||'',nombre:it.nombre||'',marca:it.marca||''}));
+    try{
+      const r=await st.sample.json(buildFacCatalogPrompt(list),{images:batch,modelTier:'quick'});
+      for(const u of (r&&r.updates)||[]){const it=items[u.idx];if(!it)continue;
+        for(const k of ['nombre','marca','categoria','color','material'])if(u[k])it[k]=u[k]}
+    }catch(e){/* si falla un lote del catálogo, seguimos con el resto */}
+  }
 }
 
 $('bFacAnalizar').onclick=async()=>{
   if(!st.sample||!st.facImgs.length)return;const b=$('bFacAnalizar');b.disabled=true;b.textContent='Leyendo factura…';$('facNote').textContent='';
   try{
-    const images=[];for(const f of st.facImgs)images.push(await shrink(f,1800));
-    for(const f of st.facCatImgs)images.push(await shrink(f,1800));
-    const r1=await st.sample.json(buildFacExtractPrompt(st.facImgs.length,st.facCatImgs.length),{images,modelTier:'quick'});
-    const raw=Array.isArray(r1&&r1.items)?r1.items:[];
+    const invImgs=[];for(const f of st.facImgs)invImgs.push(await shrink(f,1800));
+    const raw=await extractInvoiceItems(invImgs,(done,total)=>{if(total>4)b.textContent='Leyendo factura… ('+Math.min(done+4,total)+'/'+total+')'});
     if(!raw.length){$('facNote').textContent='No se detectó ningún producto en la(s) foto(s). Prueba con mejor luz o más cerca.';return}
+    if(st.facCatImgs.length){
+      b.textContent='Cruzando con el catálogo…';
+      const catImgs=[];for(const f of st.facCatImgs)catImgs.push(await shrink(f,1800));
+      await crossReferenceCatalog(raw,catImgs,(done,total)=>{b.textContent='Cruzando con el catálogo… ('+Math.min(done+4,total)+'/'+total+')'});
+    }
     b.textContent='Calculando precios…';
     const conCandidatos=raw.map(it=>({...it,candidatos:candidatosFor(it)}));
     const reglas=($('reglasPrecio').value||'').trim()||'Sin reglas especiales: usa buen criterio minorista y redondea a terminación .990.';
